@@ -1,0 +1,25 @@
+{
+  "checked_at": "2026-11-27T09:55:19.227459+00:00",
+  "sources": [
+    {
+      "name": "ツン",
+      "url": "https://note.com/t_umauma/n/n259cbb415469",
+      "http_status": 200,
+      "title": "10/3（土）中央競馬 厳選レース予想 【メンバーシップ対象】 ｜ツンの競馬",
+      "verified_method": "今回全予想・外れ・事前買い目・配分を検証できず、本人方式の再現は未確認。既存reference_report.jsonの説明と解釈の区別を維持。"
+    },
+    {
+      "name": "ヨシ",
+      "url": "https://x.com/1nuO1EtvJlqlhyl",
+      "error": "HTTPError",
+      "verified_method": "取得できず未確認"
+    },
+    {
+      "name": "baken0730",
+      "url": "https://bookers.tech/author/534645/",
+      "http_status": 200,
+      "title": "馬券で飯を食う奴  | 記事一覧 | BOOKERS(ブッカーズ)",
+      "verified_method": "今回全予想・外れ・事前買い目・配分を検証できず、本人方式の再現は未確認。既存reference_report.jsonの説明と解釈の区別を維持。"
+    }
+  ]
+}

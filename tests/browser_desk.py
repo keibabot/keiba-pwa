@@ -17,6 +17,9 @@ async def main():
         await page.fill('#dRoster','1 TEST A\n2 TEST B\n3 TEST C\n4 TEST D\n5 TEST E');await page.click('#dManual')
         await page.select_option('#dKind','trio');await page.select_option('#dMode','box');await page.fill('#dA','1,2,3,4,5')
         assert '10点 / 合計 1,000円' in await page.locator('#dTotals').inner_text()
+        assert await page.input_value('#dBudget')=='1000'
+        await page.fill('#dRequired','1,2');assert '3点 / 合計 300円' in await page.locator('#dTotals').inner_text()
+        await page.fill('#dRequired','');await page.fill('#dReason','UI TEST reason')
         await page.select_option('#dKind','trifecta')
         assert '60点 / 合計 6,000円' in await page.locator('#dTotals').inner_text()
         assert await page.locator('#dCopy').is_disabled()
@@ -49,7 +52,7 @@ async def main():
         await context.set_offline(True);await page.click('#dRefresh');await page.wait_for_timeout(500)
         assert '60点' in await page.locator('#dTotals').inner_text();assert '古い' in await page.locator('.d-ticket').first.inner_text()
         assert not errors,errors
-        proof={'url':url,'http_status':response.status,'page_errors':errors,'mobile_overflow':False,'trio_box_points':10,'trifecta_box_points':60,'default_1200_limit_blocks_copy':True,'copy_matches_preview':True,'copied_not_posted':True,'reload_preserves_edit_and_odds':True,'offline_editing':True,'fixtures_only':True}
+        proof={'url':url,'http_status':response.status,'page_errors':errors,'mobile_overflow':False,'trio_box_points':10,'trifecta_box_points':60,'default_1000_limit_blocks_copy':True,'copy_matches_preview':True,'copied_not_posted':True,'reload_preserves_edit_and_odds':True,'offline_editing':True,'fixtures_only':True}
         (out/'verification.json').write_text(json.dumps(proof,ensure_ascii=False,indent=2));print(json.dumps(proof,ensure_ascii=False))
         await browser.close()
 asyncio.run(main())

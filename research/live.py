@@ -301,6 +301,10 @@ def main():
     # Integrity failure propagates instead of overwriting a valid public history.
     latest, history = public_data(args.state, now, health)
     atomic_json(args.out / 'latest.json', latest)
+    from research.groups import grouped
+    history['grouped_metrics'] = grouped(history)
+    from research.compare_saved import compare
+    history['same_budget_comparison'] = compare(history)
     atomic_json(args.out / 'history.json', history)
     from research.diagnose import run as diagnose
     atomic_json(args.out / 'diagnosis.json', diagnose(Ledger(args.state / 'ledger.jsonl')))
