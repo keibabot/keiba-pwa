@@ -1,3 +1,5 @@
 *{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}main{max-width:920px;margin:auto;padding:14px}header{display:flex;flex-wrap:wrap;gap:12px;padding:16px}section{padding:18px 12px;margin:16px 0;border:1px solid #c8d8cf;border-radius:14px;background:#fff}label{display:block;margin:12px 0}input:not([type=checkbox]),select,textarea{width:100%;min-width:0;max-width:100%;font:inherit;padding:10px}input[type=checkbox]{width:20px;height:20px;vertical-align:middle}button{padding:12px;margin:5px 4px 5px 0;max-width:100%;white-space:normal}p,small,a,pre{overflow-wrap:anywhere;white-space:pre-wrap}img{max-width:100%;height:auto}.a-row,.a-plan,.a-quote{padding:12px;margin:12px 0;border:1px solid #b7cabe;border-radius:8px}.a-row.active{border:3px solid #17624d}#aError{color:#9b2824}button:disabled{opacity:.5}textarea{resize:vertical}h1{font-size:1.6rem}h2{font-size:1.3rem}
 
 #aStats{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem}
+
+#aPreview{max-height:360px;object-fit:contain;width:100%}#aPreview[hidden]{display:none}#aStats p{white-space:normal}.a-summary{padding:12px;background:#f1f5ef;border-radius:8px}
