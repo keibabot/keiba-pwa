@@ -1,0 +1,12 @@
+{
+  "eng": {
+    "url": "https://tessdata.projectnaptha.com/4.0.0/eng.traineddata.gz",
+    "sha256": "ed350f3752f81ee8f38769edc14d92d997dababe23b565c59879372cc46a2468",
+    "bytes": 10923060
+  },
+  "jpn": {
+    "url": "https://tessdata.projectnaptha.com/4.0.0/jpn.traineddata.gz",
+    "sha256": "70304835d33b4feacf5faa60f56176578b64a03de2eeb0801539a3f6e7807ccc",
+    "bytes": 16163676
+  }
+}

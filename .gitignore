@@ -9,3 +9,7 @@ test-results/
 vendor/xtext.js
 vendor/xtext.js.LEGAL.txt
 desk-artifacts/
+
+vendor/ocr/*.js
+vendor/ocr/*.wasm
+author-artifacts/
