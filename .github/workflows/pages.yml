@@ -45,7 +45,7 @@ jobs:
           cp author.html author.css author-core.js author-ui.js _site/
           cp -r vendor/ocr _site/vendor/
           BUILD_VERSION="${GITHUB_SHA::12}"
-          sed -i "s/__BUILD_VERSION__/${BUILD_VERSION}/g" _site/index.html
+          sed -i "s/__BUILD_VERSION__/${BUILD_VERSION}/g" _site/index.html _site/author.html
           sed -i "s/__BUILD_VERSION__/${BUILD_VERSION}/g" _site/sw.js
           echo "Built PWA version ${BUILD_VERSION}"
 
