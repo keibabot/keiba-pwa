@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs && node build-author-ocr.mjs",
-    "test": "node --test tests/tickets.test.cjs tests/view-state.test.cjs tests/author.test.cjs"
+    "test": "node --test tests/tickets.test.cjs tests/view-state.test.cjs tests/author.test.cjs tests/probability.test.cjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

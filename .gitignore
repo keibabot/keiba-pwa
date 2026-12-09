@@ -13,3 +13,5 @@ desk-artifacts/
 vendor/ocr/*.js
 vendor/ocr/*.wasm
 author-artifacts/
+
+probability-artifacts/

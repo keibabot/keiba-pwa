@@ -1,5 +1,5 @@
 """Supplement missing CSV finish statuses from official result HTML, never infer them."""
-import argparse,json,hashlib,urllib.request,re
+import argparse,json,hashlib,re
 from pathlib import Path
 from datetime import datetime,timezone
 from bs4 import BeautifulSoup
@@ -33,7 +33,7 @@ def main():
     if not a.html and path.exists() and json.loads(path.read_text())['fetched_at'][:10]==now.date().isoformat():return
     if a.html:raw=a.html.read_bytes()
     else:
-        with urllib.request.urlopen(url,timeout=30) as r:raw=r.read(2000000)
+        raise ValueError('公式CSV説明書の取得条件に従い、通常結果画面の自動取得は停止。利用者が確認・保存した --html または公式ダウンロードCSVを使用してください。')
     soup=BeautifulSoup(raw,'html.parser');text=soup.get_text(' ',strip=True)
     if f'{day[:4]}年{int(day[4:6])}月{int(day[6:])}日' not in text or track not in text:raise ValueError('公式結果の日付・場を照合できません')
     if not re.search(r'(第\s*'+str(int(race))+r'\s*競走|\b'+str(int(race))+r'R\b)',text):raise ValueError('公式レース番号の照合不能')

@@ -19,7 +19,7 @@ from threadpoolctl import threadpool_limits
 from research.domain import (EXCLUDED, JST, SCHEMA, Ledger, allowlisted, atomic_json,
     canonical, digest, evidence, indexed, read_archive, record_counts, settle, start_time)
 import trio_model
-from research import trifecta_live
+from research import trifecta_live, win_live, win_odds
 from research.official_status import enrich
 from research.strategies import baskets, concerns, VERSION as BASKET_VERSION, RULE_SHA256, BUDGET
 from research.metrics import summarize
@@ -143,6 +143,11 @@ def process(state, raw, meta, bundle, model_meta, now):
         if race['競馬場'] in EXCLUDED:
             continue
         hs = horses.get(k, [])
+        try:
+            win_live.freeze(state,ledger,k,hs,race,meta,now)
+        except (ValueError,OSError) as e:
+            message={'reason':type(e).__name__+': '+str(e),'strategy_id':'independent_win_v1'}
+            if ledger.latest('win_observation').get(k,{}).get('payload')!=message:ledger.append('win_observation',k,message,now)
         if k not in fixed:
             reason = skip_reason(hs, race, now, meta)
             if reason:
@@ -166,6 +171,7 @@ def process(state, raw, meta, bundle, model_meta, now):
         if not old or comparison(old['payload']) != comparison(result):
             results[k] = ledger.append('result', k, result, now)
     trifecta_live.reconcile(ledger,horses,paybacks,meta,now)
+    win_live.reconcile(ledger,horses,paybacks,meta,now)
     return ledger
 
 def public_data(state, now, health):
@@ -192,6 +198,11 @@ def public_data(state, now, health):
             **p['result'].get('strategies', {}).get(name, {})} for p in rows])
     today = now.astimezone(JST).date().isoformat()
     tri=trifecta_live.public(ledger)
+    probability=win_live.public(ledger)
+    qp=state/'win_odds.json';qh=state/'win_odds_health.json'
+    probability['odds_health']=json.loads(qh.read_text()) if qh.exists() else {'status':'unavailable'}
+    known={r['race_key'] for r in probability['races']}
+    probability['current_quotes']=[q for q in json.loads(qp.read_text()).get('records',[]) if q['race_key'] in known] if qp.exists() else []
     cards=json.loads((state/'racecards.json').read_text()) if (state/'racecards.json').exists() else {}
     cards=cards.get('races',[]) if cards.get('date')==today else []
     basket_rows = []
@@ -204,12 +215,12 @@ def public_data(state, now, health):
     research_summary = {name: summarize([r for r in basket_rows if r['strategy'] == name]) for name in sorted({r['strategy'] for r in basket_rows})}
     skips = [dict(e['payload'], recorded_at=e['recorded_at']) for k, e in observations.items() if k not in predictions and e['payload']['date'] == today]
     # Old-day unresolved forecasts are retained; no zero-pick fallback to yesterday.
-    return ({'schema_version': 2, 'date': today, 'trifecta':tri, 'racecards':cards, 'generated_at': now.isoformat(), 'health': health,
+    return ({'schema_version': 2, 'date': today, 'trifecta':tri, 'probability':probability, 'racecards':cards, 'generated_at': now.isoformat(), 'health': health,
         'races': [r for r in rows if r['date'] == today], 'skips': skips, 'summary': summary,
         'ledger_head': ledger.events[-1]['hash'] if ledger.events else None, 'paper_only': True,
         'research_summary': research_summary, 'research_basket_version': BASKET_VERSION,
         'jra_status': '中央は対象区分を維持。今回の接続・数値評価は地方のみ。中央の予想は未接続'},
-        {'schema_version': 2, 'generated_at': now.isoformat(), 'races': rows, 'trifecta':tri,
+        {'schema_version': 2, 'generated_at': now.isoformat(), 'races': rows, 'trifecta':tri, 'probability':probability,
          'changes': [dict({k: e[k] for k in ('seq', 'kind', 'race_key', 'recorded_at', 'hash', 'previous')},
              reason=e['payload'].get('reason'), result=e['payload'] if e['kind']=='result' else None) for e in ledger.events],
          'summary': summary, 'paper_only': True, 'research_summary': research_summary,
@@ -227,7 +238,8 @@ def backfill(state, now):
         and (results.get(k, {}).get('payload', {}).get('status') != 'settled'
             or datetime.fromisoformat(e['payload']['scheduled_start']).date() >= now.astimezone(JST).date()-timedelta(days=7))}
     tri_pending={k:e for k,e in ledger.latest('trifecta_prediction').items() if datetime.fromisoformat(e['payload']['scheduled_start']).date()<now.astimezone(JST).date() and ledger.latest('trifecta_result').get(k,{}).get('payload',{}).get('status')!='settled'}
-    for month in sorted({k[:6] for k in pending}|{k[:6] for k in tri_pending}):
+    win_pending={k:e for k,e in ledger.latest('win_prediction').items() if datetime.fromisoformat(e['payload']['scheduled_start']).date()<now.astimezone(JST).date() and (ledger.latest('win_result').get(k,{}).get('payload',{}).get('status')!='settled' or datetime.fromisoformat(e['payload']['scheduled_start']).date()>=now.astimezone(JST).date()-timedelta(days=7))}
+    for month in sorted({k[:6] for k in pending}|{k[:6] for k in tri_pending}|{k[:6] for k in win_pending}):
         path = state / 'monthly' / (month + '.zip')
         mp = path.with_suffix('.json')
         info = json.loads(mp.read_text()) if mp.exists() else {}
@@ -254,6 +266,7 @@ def backfill(state, now):
         _, horses, paybacks = indexed(read_archive(raw))
         horses={k:enrich(state,k,hs) for k,hs in horses.items()}
         trifecta_live.reconcile(ledger,horses,paybacks,info,now)
+        win_live.reconcile(ledger,horses,paybacks,info,now)
         for k, event in pending.items():
             if not k.startswith(month) or k not in horses:
                 continue
@@ -281,6 +294,10 @@ def main():
         raw, meta = fetch_daily(args.state, now)
         health.update(source_at=meta['source_at'], fetched_at=meta['fetched_at'], source_sha256=meta['sha256'])
         bundle, model_meta = load_model(args.state)
+        # Only the ingestion CLI performs HTTP. Pure process() remains testable offline.
+        odds_races,_,_=indexed(read_archive(raw))
+        atomic_json(args.state/'racecards.json',{'date':now.astimezone(JST).date().isoformat(),'races':[{'date':r['競走年月日'][:4]+'-'+r['競走年月日'][4:6]+'-'+r['競走年月日'][6:],'track':r['競馬場'],'race':int(r['レース番号']),'scheduled_start':start_time(r).isoformat()} for r in odds_races.values() if r['競馬場'] not in EXCLUDED]})
+        win_odds.fetch(args.state,now)
         process(args.state, raw, meta, bundle, model_meta, datetime.now(timezone.utc))
         health.update(model_version=bundle['version'])
         health['stages']['daily'] = {'status': 'ok'}
@@ -299,6 +316,8 @@ def main():
         health['stages']['reconciliation'] = {'status': 'error', 'error': message}
         health.update(status='error', error=health.get('error', '') + ('; ' if health.get('error') else '') + message)
     # Integrity failure propagates instead of overwriting a valid public history.
+    odds_health_path=args.state/'win_odds_health.json'
+    health['stages']['win_odds']=json.loads(odds_health_path.read_text()) if odds_health_path.exists() else {'status':'unavailable'}
     latest, history = public_data(args.state, now, health)
     atomic_json(args.out / 'latest.json', latest)
     from research.groups import grouped

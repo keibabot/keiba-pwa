@@ -1,0 +1,29 @@
+{
+  "viewed_at": "2026-12-09T01:55:53.290414+00:00",
+  "sources": [
+    {
+      "url": "https://aidatalab.jp/articles/dev02-overview.html",
+      "error": "HTTPError:HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://aidatalab.jp/articles/dev03-data.html",
+      "error": "HTTPError:HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://aidatalab.jp/articles/dev05-features-race.html",
+      "error": "HTTPError:HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://aidatalab.jp/articles/how-to-build-keiba-ai.html",
+      "error": "HTTPError:HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://aidatalab.jp/keiba/tool/",
+      "error": "HTTPError:HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://aidatalab.jp/articles/results-summary.html",
+      "error": "HTTPError:HTTP Error 403: Forbidden"
+    }
+  ]
+}
