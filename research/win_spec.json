@@ -1,0 +1,22 @@
+{
+  "strategy_id":"independent_win_v1",
+  "model_version":"nar-win-calibrated-v1",
+  "provenance":"公開手法のユーザー提示要約を参考にした独自実装。指定の本人資料は今回403で本文未確認。本人の公式モデルではない。",
+  "train":["20260701","20260731"],
+  "selection":["20260801","20260831"],
+  "calibration":["20260901","20260930"],
+  "replay":["20261001","20261130"],
+  "replay_status":"既閲覧期間の事後再評価。未使用の最終テストと呼ばない",
+  "prospective_final":["20261210","20270131"],
+  "selection_metric":"race multiclass log loss before calibration",
+  "models":["logistic_C_0.3","hist_leaf7_iter100"],
+  "calibration_method":"single temperature on race-normalized probabilities; fitted on September only",
+  "temperature_bounds":[0.25,4.0],
+  "expected_return_threshold":1.10,
+  "odds_drop_scenarios":[0,0.05,0.10,0.20],
+  "unit":100,"race_budget":1000,"day_budget":3000,"kelly_default":false,
+  "historical_bet":"highest predicted win probability; one 100-yen ticket per race. No odds-based selection without captured pre-start odds.",
+  "excluded_tracks":["門別","帯広","帯広ば"],
+  "experimental_conditions":2,
+  "adoption":"research_only; no profitability claim"
+}
