@@ -116,3 +116,20 @@ python tests/browser_probability.py
 Cの公式取得・学習自体に新しい有料キーは不要。自動公開には既存 `PWA_REPO_TOKEN` をBotのSettings→Secrets and variables→Actionsで更新し、公開repo keiba-pwaのContents書込権限・有効期限を確認する必要がある。値はコードやログへ貼らない。B専用X_BEARER_TOKENは今回Cでは使用しない。
 
 公開対象は画面・集計JSONだけ。モデルpickle・元ZIP・個々の原本CSV・秘密情報はPagesへコピーしない。資料本文の403、個別履歴・調教の不足、未知期間の確率と利益の未検証、組み合わせ確率の未実装、自動公開認証待ちを残作業として明示する。
+
+## 配備・動作確認
+
+- 実装コミット: PWA `52b43c6`（事前spec `1008e2b`）、Bot `d6f948a`、private初回記録 `a6ce319`。
+- Pages成功: https://github.com/keibabot/keiba-pwa/actions/runs/48272363234
+- 公開ブラウザ成功: https://github.com/keibabot/keiba-pwa/actions/runs/48272363119
+- Python54件・JavaScript全スイート成功。実際の公開URLで390px横はみ出しなし、未取得オッズを0倍にしない、予算超過時コピー停止、本文と選択の一致、過去再構成のreference分離、表示切替時に古いレースを消す、保存・再読込を確認。テストの手入力オッズは隔離ブラウザ内だけで、公開成績へ配信しない。
+- 新コード `52b43c6` でのBot実行: https://github.com/keibabot/keiba-auto-bot/actions/runs/48272727090
+  取得・推論・照合・private保存・復旧artifact保存は成功。公開だけHTTP401で失敗。自動更新全体が成功したとは扱わない。
+- 公開先: https://keibabot.github.io/keiba-pwa/probability.html （HTTP200・版を確認）。当日データが古い場合は候補表示を止め、過去再構成例や検証成績は区分して確認できる。
+
+完成：単勝モデルの時間順比較・温度補正・確率校正表示、許諾されたNARダウンロードによる発走前単勝オッズ保存、別台帳での紙上固定／結果照合、手動編集・予算・コピー・公開画面。
+実装済みで前向き検証待ち：新しい確率と市場基準、EV閾値1.10の買い方。過去の発走前オッズがなく収益優位性は未検証。
+不足で未実装：一意馬IDに基づく過去走・脚質・調教、組み合わせ確率の校正、同時的中分布、ケリー、実発走順DD、料金込み利益、C新画面の完全なオフライン履歴閲覧。
+外部設定待ち：PWA_REPO_TOKENの認証修復。本人資料本文の閲覧制限。
+改善を確認できた範囲：既閲覧の同一集合における一律確率より良いlog loss/Brier、校正前後の誤差減少。
+改善したと言えない範囲：旧順位基準に対する回収率、未使用期間の確率・期待値・利益、組み合わせ馬券。売買・投稿は実行していない。
