@@ -21,3 +21,58 @@ jobs:
           curl --silent --show-error --fail --max-time 110 "$url/check" -o /dev/null
           curl --silent --show-error --fail --max-time 20 "$url/status" |
             jq -e '{state, checked:.health.checked, today:.health.today, tomorrow:.health.tomorrow} | select(.checked and .state != "FAILED" and .state != "STALE" and .today != null and (.today.JRA.critical|not) and (.today.NAR.critical|not))'
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      id-token: write
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Accept only a newer derived snapshot
+        id: import
+        run: |
+          python - <<'PYTHON'
+          import os,datetime as dt,json,urllib.request as u,urllib.error as errors
+          request=u.Request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=keiba-scope-read',headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          identity=json.load(u.urlopen(request,timeout=15))['value']
+          try:
+              response=u.urlopen(u.Request('https://keiba-scope.successfulmica1.chatgpt.site/api/research-relay',headers={'X-Scope-Identity':identity}),timeout=90)
+          except errors.HTTPError as exc:
+              print('Relay failed',exc.code,exc.read(120))
+              raise SystemExit(1)
+          if response.status==204:
+              print('Waiting for producer')
+              raise SystemExit(0)
+          payload=json.load(response)
+          def generated(data):return dt.datetime.fromisoformat(data['generated_at'])
+          for key in ['history','latest']:
+              if generated(payload[key])<=generated(json.load(open(key+'.json'))):
+                  print('No newer snapshot')
+                  raise SystemExit(0)
+              if payload[key]['schema_version']!=2 or not payload[key]['paper_only']:raise ValueError('Unexpected schema')
+          keys=lambda data:{r['race_key'] for r in data['races']}
+          if keys(json.load(open('history.json')))-keys(payload['history']):raise ValueError('History would shrink')
+          pub={'mode':'automatic','automatic_status':'ok','published_at':dt.datetime.now(dt.timezone.utc).isoformat()}
+          payload['health']['publication']=pub
+          payload['latest']['health']['publication']=pub
+          for name in ['latest','health','history','diagnosis','audit_report']:
+              with open(name+'.json','w') as file:json.dump(payload[name],file,ensure_ascii=False,separators=(',',':'),allow_nan=False)
+          print('Verified',len(keys(payload['history'])),payload['latest']['generated_at'])
+          print('updated=yes',file=open(os.environ['GITHUB_OUTPUT'],'a'))
+          PYTHON
+      - name: Commit data and trigger the existing Pages deployment
+        if: steps.import.outputs.updated == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add latest.json health.json history.json diagnosis.json audit_report.json
+          git commit -m 'Publish verified research snapshot'
+          git push origin HEAD:main
+          gh workflow run pages.yml --ref main
