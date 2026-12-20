@@ -1,0 +1,23 @@
+name: KEIBA SCOPE sync
+on:
+  schedule:
+    # Every ten minutes, 05:03-23:53 JST. Midnight and 01:03 JST catch-up.
+    - cron: '3,13,23,33,43,53 0-14,20-23 * * *'
+    - cron: '5 15,16 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: keiba-scope-refresh
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Refresh official feeds and verify committed status
+        run: |
+          set -eu
+          url=https://keiba-scope.successfulmica1.chatgpt.site/api
+          curl --silent --show-error --fail --max-time 110 "$url/check" -o /dev/null
+          curl --silent --show-error --fail --max-time 20 "$url/status" |
+            jq -e '{state, checked:.health.checked, today:.health.today, tomorrow:.health.tomorrow} | select(.checked and .state != "FAILED" and .state != "STALE" and .today != null and (.today.JRA.critical|not) and (.today.NAR.critical|not))'
