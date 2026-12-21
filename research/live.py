@@ -42,10 +42,15 @@ def fetch_daily(state, now):
     with urllib.request.urlopen(req, timeout=45) as response:
         raw = response.read(30_000_001)
         disposition = response.headers.get('Content-Disposition', '')
-    read_archive(raw)
+    rows = read_archive(raw)['racelist']
     stamp = re.search(r'(\d{8})_(\d{10})_race\.zip', disposition)
     if not stamp:
         raise ValueError('公式配信時刻を確認できません。予想生成を停止')
+    today = now.astimezone(JST).strftime('%Y%m%d')
+    if stamp[1] != today or not rows or any(r['競走年月日'] != today for r in rows):
+        raise ValueError('日付違いまたは空の当日ファイル。前回原本を保護')
+    if not -60 <= now.timestamp() - int(stamp[2]) <= 600:
+        raise ValueError('配信時刻が対象外。前回原本を保護')
     meta.update(ok=True, source_date=stamp[1], source_at=datetime.fromtimestamp(int(stamp[2]), timezone.utc).isoformat(), sha256=hashlib.sha256(raw).hexdigest())
     temp = path.with_suffix('.tmp')
     temp.write_bytes(raw)
@@ -245,6 +250,11 @@ def backfill(state, now):
         info = json.loads(mp.read_text()) if mp.exists() else {}
         day = now.astimezone(JST).date().isoformat()
         if info.get('attempt_day') != day:
+            # Don't spend the one daily archive request in the overnight maintenance window.
+            if now.astimezone(JST).hour < 7:
+                raise RuntimeError('月次照合保留・日本時間7時以降に確認')
+            if info.get('ok') and path.is_file():
+                atomic_json(mp.with_suffix('.lastgood.json'), info)
             atomic_json(mp, {'attempt_day': day, 'ok': False})
             url = f'https://www.keiba.go.jp/KeibaWeb/DataDownload/RaceDataDownload?k_month={int(month[4:])}&k_year={month[:4]}&type=monthly'
             with urllib.request.urlopen(url, timeout=45) as response:
