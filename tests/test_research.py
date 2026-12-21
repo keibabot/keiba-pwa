@@ -166,3 +166,19 @@ class DomainTests(unittest.TestCase):
    latest,history=public_data(state,NOW,{'status':'ok'})
    self.assertEqual(latest['races'],[]);self.assertEqual(len(history['races']),1)
 if __name__=='__main__':unittest.main()
+
+class ArchiveFreshnessTests(unittest.TestCase):
+ def test_daily_reject_bad_clock_before_writing(self):
+  for delay in [601,-61]:
+   with tempfile.TemporaryDirectory() as d,patch('urllib.request.urlopen') as url,patch('research.live.read_archive',return_value={'racelist':[{'競走年月日':'20261101'}]}):
+    state=Path(d)
+    (state/'daily.zip').write_bytes(b'good')
+    url.return_value.__enter__.return_value.headers={'Content-Disposition':'20261101_'+str(int(NOW.timestamp())-delay)+'_race.zip'}
+    with self.assertRaises(ValueError):fetch_daily(state,NOW)
+    self.assertEqual((state/'daily.zip').read_bytes(),b'good')
+ def test_daily_validated_on_correct_jst_day(self):
+  with tempfile.TemporaryDirectory() as d,patch('urllib.request.urlopen') as url,patch('research.live.read_archive',return_value={'racelist':[{'競走年月日':'20261101'}]}):
+   r=url.return_value.__enter__.return_value
+   r.headers={'Content-Disposition':'20261101_'+str(int(NOW.timestamp()))+'_race.zip'}
+   r.read.return_value=b'new'
+   self.assertTrue(fetch_daily(Path(d),NOW)[1]['ok'])
