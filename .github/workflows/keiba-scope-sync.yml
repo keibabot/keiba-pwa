@@ -24,8 +24,9 @@ jobs:
           for group in JRA NAR; do
             curl --silent --show-error --fail --max-time 110 "$url/settle/$group" | jq -e '{state, yesterday:.health.yesterday, resultsQueue:(.health.queue|map_values(length))}'
           done
-          curl --silent --show-error --fail --max-time 20 "$url/status" |
-            jq -e '{state, checked:.health.checked, today:.health.today, tomorrow:.health.tomorrow} | select(.checked and .state != "FAILED" and .state != "STALE" and .today != null and (.today.JRA.critical|not) and (.today.NAR.critical|not))'
+          curl --silent --show-error --fail --max-time 20 "$url/status" -o status.json
+          jq '{state, generated, checked:.health.checked, primary:.health.primaryState, bot:.health.botState, stages:.health.pipeline, today:.health.today, tomorrow:.health.tomorrow}' status.json
+          jq -e '.health | .refreshValid and .checked and ((.primaryState // .state) as $p | (["HEALTHY","NO_RACING","WAITING"]|index($p))!=null) and .today != null and (.today.JRA.critical|not) and (.today.NAR.critical|not)' status.json
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -40,13 +41,16 @@ jobs:
           ref: main
       - name: Accept only a newer derived snapshot
         id: import
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh api 'repos/keibabot/keiba-pwa/actions/workflows/keiba-scope-sync.yml/runs?event=schedule&status=completed&per_page=100' --jq '[.workflow_runs[] | select(.event=="schedule" and .run_started_at and (.conclusion=="success" or .conclusion=="failure" or .conclusion=="cancelled" or .conclusion=="timed_out" or .conclusion=="skipped")) | [.id,.run_started_at,.conclusion]]' > "$RUNNER_TEMP/cadence.json" || echo '[]' > "$RUNNER_TEMP/cadence.json"
           python - <<'PYTHON'
           import os,datetime as dt,json,urllib.request as u,urllib.error as errors
           request=u.Request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=keiba-scope-read',headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
           identity=json.load(u.urlopen(request,timeout=15))['value']
           try:
-              response=u.urlopen(u.Request('https://keiba-scope.successfulmica1.chatgpt.site/api/research-relay',headers={'X-Scope-Identity':identity}),timeout=90)
+              response=u.urlopen(u.Request('https://keiba-scope.successfulmica1.chatgpt.site/api/research-relay',headers={'X-Scope-Identity':identity,'X-Scope-History':json.dumps(json.load(open(os.environ['RUNNER_TEMP']+'/cadence.json')),separators=(',',':'))}),timeout=90)
           except errors.HTTPError as exc:
               print('Relay failed',exc.code,exc.read(120))
               raise SystemExit(1)
