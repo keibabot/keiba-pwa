@@ -59,6 +59,15 @@ jobs:
               raise SystemExit(0)
           payload=json.load(response)
           def generated(data):return dt.datetime.fromisoformat(data['generated_at'])
+          health=payload['health']
+          if health.get('stages',{}).get('daily',{}).get('status')!='ok':
+              print('Producer daily data unavailable; preserving previously published files')
+              raise SystemExit(0)
+          source=dt.datetime.fromisoformat(health['source_at'])
+          current=dt.datetime.now(dt.timezone.utc)
+          if not -60 <= (current-source).total_seconds() <= 600 or payload['latest']['date']!=current.astimezone(dt.timezone(dt.timedelta(hours=9))).date().isoformat():
+              print('Stale producer snapshot held')
+              raise SystemExit(0)
           for key in ['history','latest']:
               if generated(payload[key])<=generated(json.load(open(key+'.json'))):
                   print('No newer snapshot')
